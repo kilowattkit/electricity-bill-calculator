@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Electricity Bill Calculator | KilowattKit</title>
+  <meta name="description" content="Free electricity bill calculator using official EIA, Ofgem, NRCan, and AER rate data. No signup required." />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --green: #1D9E75;
+      --green-light: #E1F5EE;
+      --green-dark: #085041;
+      --gray-100: #f5f5f4;
+      --gray-200: #e7e5e4;
+      --gray-500: #78716c;
+      --gray-800: #292524;
+      --white: #ffffff;
+      --radius: 10px;
+      --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.06);
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--gray-100);
+      color: var(--gray-800);
+      min-height: 100vh;
+      padding: 2rem 1rem;
+    }
+
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    .logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--green);
+      text-decoration: none;
+      margin-bottom: 1rem;
+    }
+
+    .logo svg { width: 28px; height: 28px; }
+
+    h1 {
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: var(--gray-800);
+      margin-bottom: 0.4rem;
+    }
+
+    .subtitle {
+      color: var(--gray-500);
+      font-size: 0.95rem;
+    }
+
+    .card {
+      background: var(--white);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 1.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .card-title {
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--gray-500);
+      margin-bottom: 1.2rem;
+    }
+
+    .field { margin-bottom: 1.2rem; }
+
+    label {
+      display: block;
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--gray-800);
+      margin-bottom: 0.4rem;
+    }
+
+    .hint {
+      font-size: 0.78rem;
+      color: var(--gray-500);
+      margin-top: 0.25rem;
+    }
+
+    input[type="number"], select {
+      width: 100%;
+      padding: 0.6rem 0.8rem;
+      border: 1.5px solid var(--gray-200);
+      border-radius: 8px;
+      font-size: 1rem;
+      color: var(--gray-800);
+      background: var(--white);
+      transition: border-color 0.15s;
+      outline: none;
+    }
+
+    input[type="number"]:focus, select:focus {
+      border-color: var(--green);
+    }
+
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+
+    .country-rates {
+      background: var(--green-light);
+      border-radius: 8px;
+      padding: 0.8rem 1rem;
+      font-size: 0.82rem;
+      color: var(--green-dark);
+      margin-top: 0.5rem;
+    }
+
+    .country-rates strong { font-weight: 600; }
+
+    .btn {
+      width: 100%;
+      padding: 0.85rem;
+      background: var(--green);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+      margin-top: 0.5rem;
+    }
+
+    .btn:hover { background: var(--green-dark); }
+
+    .results { display: none; }
+    .results.show { display: block; }
+
+    .result-main {
+      text-align: center;
+      padding: 1.5rem;
+      background: var(--green);
+      border-radius: var(--radius);
+      color: white;
+      margin-bottom: 1rem;
+    }
+
+    .result-main .amount {
+      font-size: 3rem;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .result-main .period {
+      font-size: 0.95rem;
+      opacity: 0.85;
+      margin-top: 0.3rem;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+
+    .stat {
+      background: var(--white);
+      border-radius: var(--radius);
+      padding: 1rem;
+      text-align: center;
+      box-shadow: var(--shadow);
+    }
+
+    .stat-value {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--gray-800);
+    }
+
+    .stat-label {
+      font-size: 0.75rem;
+      color: var(--gray-500);
+      margin-top: 0.2rem;
+    }
+
+    .breakdown {
+      background: var(--white);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      margin-bottom: 1rem;
+    }
+
+    .breakdown-title {
+      padding: 1rem 1.25rem 0.75rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--gray-500);
+      border-bottom: 1px solid var(--gray-200);
+    }
+
+    .breakdown-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.75rem 1.25rem;
+      border-bottom: 1px solid var(--gray-100);
+      font-size: 0.9rem;
+    }
+
+    .breakdown-row:last-child { border-bottom: none; }
+    .breakdown-row .val { font-weight: 600; }
+
+    .formula-box {
+      background: var(--gray-100);
+      border-radius: 8px;
+      padding: 1rem;
+      font-size: 0.82rem;
+      color: var(--gray-500);
+      font-family: monospace;
+      line-height: 1.6;
+    }
+
+    .sources {
+      font-size: 0.78rem;
+      color: var(--gray-500);
+      text-align: center;
+      margin-top: 1rem;
+      line-height: 1.6;
+    }
+
+    .sources a { color: var(--green); text-decoration: none; }
+    .sources a:hover { text-decoration: underline; }
+
+    .badge {
+      display: inline-block;
+      background: var(--green-light);
+      color: var(--green-dark);
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 99px;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+
+    footer {
+      text-align: center;
+      margin-top: 2rem;
+      font-size: 0.8rem;
+      color: var(--gray-500);
+    }
+
+    footer a { color: var(--green); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <header>
+      <a class="logo" href="https://kilowattkit.com" target="_blank">
+        <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="28" height="28" rx="7" fill="#1D9E75"/>
+          <path d="M16 5L8 16h7l-3 7 9-11h-7l3-7z" fill="white" stroke="white" stroke-width="0.5" stroke-linejoin="round"/>
+        </svg>
+        KilowattKit
+      </a>
+      <h1>Electricity Bill Calculator</h1>
+      <p class="subtitle">Official rate data · Every formula shown · No signup needed</p>
+    </header>
+
+    <div class="card">
+      <p class="card-title">Your Details</p>
+
+      <div class="field">
+        <label for="country">Country / Region</label>
+        <select id="country" onchange="updateRate()">
+          <option value="us">🇺🇸 United States (EIA avg)</option>
+          <option value="uk">🇬🇧 United Kingdom (Ofgem)</option>
+          <option value="ca">🇨🇦 Canada (NRCan avg)</option>
+          <option value="au">🇦🇺 Australia (AER avg)</option>
+          <option value="custom">⚙️ Custom rate</option>
+        </select>
+        <div id="rate-info" class="country-rates">
+          <strong>EIA official avg:</strong> $0.1745 / kWh &nbsp;·&nbsp; Updated Q1 2025
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label for="kwh">Monthly kWh Usage</label>
+          <input type="number" id="kwh" value="900" min="0" max="99999" step="10" />
+          <p class="hint">Check your electricity bill</p>
+        </div>
+        <div class="field">
+          <label for="rate">Rate (per kWh)</label>
+          <input type="number" id="rate" value="0.1745" min="0" max="99" step="0.001" />
+          <p class="hint">In your local currency</p>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="fixed">Fixed / Standing Charge (monthly)</label>
+        <input type="number" id="fixed" value="12" min="0" max="999" step="1" />
+        <p class="hint">Flat monthly fee from your bill (optional)</p>
+      </div>
+
+      <button class="btn" onclick="calculate()">Calculate My Bill</button>
+    </div>
+
+    <div class="results" id="results">
+
+      <div class="result-main">
+        <div class="amount" id="monthly-cost">$0</div>
+        <div class="period">estimated monthly bill</div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat">
+          <div class="stat-value" id="daily-cost">$0</div>
+          <div class="stat-label">Daily cost</div>
+        </div>
+        <div class="stat">
+          <div class="stat-value" id="annual-cost">$0</div>
+          <div class="stat-label">Annual cost</div>
+        </div>
+        <div class="stat">
+          <div class="stat-value" id="cost-per-kwh">$0</div>
+          <div class="stat-label">Cost per kWh</div>
+        </div>
+      </div>
+
+      <div class="breakdown">
+        <div class="breakdown-title">Bill Breakdown</div>
+        <div class="breakdown-row">
+          <span>Energy charge (<span id="b-kwh">0</span> kWh × <span id="b-rate">$0</span>)</span>
+          <span class="val" id="b-energy">$0</span>
+        </div>
+        <div class="breakdown-row">
+          <span>Fixed / standing charge</span>
+          <span class="val" id="b-fixed">$0</span>
+        </div>
+        <div class="breakdown-row" style="font-weight:600; background: #fafaf9;">
+          <span>Total monthly estimate</span>
+          <span class="val" id="b-total">$0</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <p class="card-title">How It's Calculated</p>
+        <div class="formula-box" id="formula-box">
+          Monthly Bill = (kWh × Rate) + Fixed Charge
+        </div>
+      </div>
+
+    </div>
+
+    <div class="sources">
+      Rate data from
+      <a href="https://www.eia.gov/electricity/monthly/" target="_blank">EIA</a> ·
+      <a href="https://www.ofgem.gov.uk/" target="_blank">Ofgem</a> ·
+      <a href="https://natural-resources.canada.ca/" target="_blank">NRCan</a> ·
+      <a href="https://www.aer.gov.au/" target="_blank">AER</a>
+      · Updated quarterly<br/>
+      29 free calculators at <a href="https://kilowattkit.com" target="_blank">kilowattkit.com</a>
+    </div>
+
+    <footer>
+      Open source · <a href="https://github.com/kilowattkit/electricity-bill-calculator" target="_blank">GitHub</a> · MIT License · Built by <a href="https://kilowattkit.com" target="_blank">KilowattKit</a>
+    </footer>
+
+  </div>
+
+  <script>
+    const RATES = {
+      us:  { rate: 0.1745, fixed: 12,  symbol: '$',  label: 'EIA official avg: $0.1745 / kWh · Updated Q1 2025' },
+      uk:  { rate: 0.2450, fixed: 10,  symbol: '£',  label: 'Ofgem price cap: £0.2450 / kWh · Updated Q1 2025' },
+      ca:  { rate: 0.1380, fixed: 8,   symbol: 'CA$',label: 'NRCan national avg: CA$0.1380 / kWh · Updated Q1 2025' },
+      au:  { rate: 0.3200, fixed: 15,  symbol: 'A$', label: 'AER national avg: A$0.3200 / kWh · Updated Q1 2025' },
+      custom: { rate: 0.15, fixed: 10, symbol: '$',  label: 'Enter your own rate and fixed charge below' }
+    };
+
+    let currentSymbol = '$';
+
+    function updateRate() {
+      const country = document.getElementById('country').value;
+      const r = RATES[country];
+      currentSymbol = r.symbol;
+      document.getElementById('rate').value = r.rate;
+      document.getElementById('fixed').value = r.fixed;
+      document.getElementById('rate-info').innerHTML = '<strong>' + r.label.split(':')[0] + ':</strong> ' + r.label.split(':')[1];
+    }
+
+    function fmt(n, decimals = 2) {
+      return currentSymbol + Number(n).toFixed(decimals);
+    }
+
+    function calculate() {
+      const kwh   = parseFloat(document.getElementById('kwh').value)   || 0;
+      const rate  = parseFloat(document.getElementById('rate').value)  || 0;
+      const fixed = parseFloat(document.getElementById('fixed').value) || 0;
+
+      const energyCharge = kwh * rate;
+      const monthly = energyCharge + fixed;
+      const daily   = monthly / 30;
+      const annual  = monthly * 12;
+
+      document.getElementById('monthly-cost').textContent = fmt(monthly);
+      document.getElementById('daily-cost').textContent   = fmt(daily);
+      document.getElementById('annual-cost').textContent  = fmt(annual, 0);
+      document.getElementById('cost-per-kwh').textContent = fmt(rate, 4);
+
+      document.getElementById('b-kwh').textContent    = kwh.toLocaleString();
+      document.getElementById('b-rate').textContent   = fmt(rate, 4);
+      document.getElementById('b-energy').textContent = fmt(energyCharge);
+      document.getElementById('b-fixed').textContent  = fmt(fixed);
+      document.getElementById('b-total').textContent  = fmt(monthly);
+
+      document.getElementById('formula-box').innerHTML =
+        'Monthly Bill = (kWh × Rate) + Fixed Charge\n' +
+        '             = (' + kwh + ' × ' + rate + ') + ' + fixed + '\n' +
+        '             = ' + fmt(energyCharge) + ' + ' + fmt(fixed) + '\n' +
+        '             = ' + fmt(monthly);
+
+      document.getElementById('results').classList.add('show');
+      document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  </script>
+</body>
+</html>
